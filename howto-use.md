@@ -240,7 +240,7 @@ rag categories set "Luigi's Trattoria" dining --description "family restaurant"
 rag categories review                   # walk through model choices: Enter keeps, a name changes, q stops
 ```
 
-Categories: groceries, dining, coffee, alcohol, gas, transport, travel, shopping, home, health,
+Categories: groceries, dining, coffee, alcohol, gas, transport, travel, shopping, home, health, pet,
 personal_care, entertainment, subscriptions, utilities, insurance, education, government,
 charity, fees, payment, other.
 
