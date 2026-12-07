@@ -16,10 +16,13 @@ content was needed:
 OCR of a phone photo is not as tidy as a PDF text layer, even after extract.read_image levels
 the page:
 - A row's date, description and amount can land a few points apart vertically, so each row is
-  built around its amount: other words join the nearest amount within ROW_TOL.
+  built around its amount: other words join the nearest amount within ROW_TOL. A word further
+  off joins the row whose text it carries on from (a drifted piece of that row), else it is a
+  wrapped line and joins the nearest row above it: rows can be closer together than a wrap.
 - The left edge can be cropped, cutting the transaction date's day to `5/10`, `/10` or `10`.
   It is rebuilt from what is left and the posting date (a transaction is never after its
   posting date); with no day digits left it is approximate.
+- OCR can split one date into touching pieces (`12/1` `1`); they are joined again.
 - Every card section must add up to its printed total, on top of validate.reconcile(), so a
   misread digit is refused rather than loaded.
 """
@@ -44,6 +47,8 @@ PLAIN_AMOUNT_RE = re.compile(r"^\d[\d,]*\.\d{2}$")
 CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 ROW_TOL = 8.0    # rows are 15-19 points apart; split pieces of one row are within ~6
 WRAP_TOL = 18.0  # a wrapped description line sits about one line from its row
+SPLIT_GAP = 4.0  # pieces of one OCR-split word nearly touch; date columns are ~45 apart
+CONT_GAP = 15.0  # a drifted piece of a row starts within about a word gap of the row's text
 ZERO = Decimal("0.00")
 
 
@@ -140,16 +145,37 @@ def _page_rows(words: list[Word], page: int) -> list[_Row]:
             near.words.append(w)
         else:
             loose.append(w)
-    for w in loose:  # wrapped description lines and stray pieces: the nearest row, if close
-        near = min(rows, key=lambda r: abs(r.amount.top - w.top))
-        if abs(near.amount.top - w.top) <= WRAP_TOL:
+    for w in sorted(loose, key=lambda w: w.x0):
+        close = [r for r in rows if abs(r.amount.top - w.top) <= WRAP_TOL]
+        # a drifted piece of a row carries on right where the row's text ends
+        cont = [r for r in close if r.words and 0 <= w.x0 - max(x.x1 for x in r.words) <= CONT_GAP]
+        if cont:
+            min(cont, key=lambda r: abs(r.amount.top - w.top)).words.append(w)
+            continue
+        # anything else is a wrapped line, which sits below its row: the nearest row above
+        near = max((r for r in close if r.amount.top < w.top), key=lambda r: r.amount.top, default=None)
+        if near:
             near.wrap.append(w)
     return sorted(rows, key=lambda r: r.amount.top)
 
 
+def _join_split_dates(ws: list[Word]) -> list[Word]:
+    """OCR sometimes splits one date into touching pieces (`12/1` + `1`): glue a piece to its
+    neighbour when they almost touch and only together make a full DD/MM."""
+    out: list[Word] = []
+    for w in ws:
+        prev = out[-1] if out else None
+        if (prev and w.x0 - prev.x1 <= SPLIT_GAP and not FULL_DATE_RE.match(prev.text)
+                and FULL_DATE_RE.match(prev.text + w.text)):
+            out[-1] = Word(prev.x0, w.x1, prev.top, prev.text + w.text)
+        else:
+            out.append(w)
+    return out
+
+
 def _dates(row: _Row) -> tuple[str | None, str | None, list[Word]]:
     """(transaction date token, posting date token, description words) for one row."""
-    ws = sorted(row.words, key=lambda w: w.x0)
+    ws = _join_split_dates(sorted(row.words, key=lambda w: w.x0))
     lead = []
     while ws and len(lead) < 2 and DATE_RE.match(ws[0].text):
         lead.append(ws.pop(0))
