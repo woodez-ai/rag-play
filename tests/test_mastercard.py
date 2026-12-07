@@ -106,6 +106,37 @@ def test_cropped_transaction_dates(token, expected):
     assert mastercard._txn_date(token, date(2026, 10, 6), date(2026, 10, 21)) == expected
 
 
+def test_split_posting_date_is_joined():
+    # OCR split the posting date 06/10 into touching pieces '06/1' and '0'
+    row = mastercard._Row(2, Word(423, 453, 140, "$50.00"), words=[
+        Word(43, 68, 140, "05/10"), Word(101, 121, 140, "06/1"), Word(121.5, 126, 140, "0"),
+        *phrase(140, 159, "RIVERSIDE HARDWARE")])
+    txn, post, desc = mastercard._dates(row)
+    assert (txn, post, [w.text for w in desc]) == ("05/10", "06/10", ["RIVERSIDE", "HARDWARE"])
+
+
+def test_wrapped_total_stays_with_its_row_when_rows_are_tight():
+    # the wrapped "NAME - 2222" is nearer the next row's amount (10 pts) than its own (11 pts)
+    w = phrase(120, 40, "dd/mm dd/mm") + phrase(120, 161, "Account activity") + phrase(120, 427, "Amount")
+    w += phrase(157, 159, "Sub total for SAM") + line(157, (414, "$50.00"))
+    w += phrase(168, 159, "EXAMPLE - 2222")
+    w += line(178, (43, "05/10"), (101, "06/10")) + phrase(178, 159, "RIVERSIDE HARDWARE") + line(178, (423, "$9.00"))
+    total, nxt = mastercard._page_rows(w, 2)
+    assert " ".join(total.tokens()) == "Sub total for SAM EXAMPLE - 2222"
+    assert " ".join(nxt.tokens()) == "05/10 06/10 RIVERSIDE HARDWARE"
+
+
+def test_drifted_end_of_row_stays_with_its_row():
+    # the row's last words drifted up, nearer the row above, but carry on from its text
+    w = phrase(120, 40, "dd/mm dd/mm") + phrase(120, 161, "Account activity") + phrase(120, 427, "Amount")
+    w += line(164, (43, "05/10"), (101, "06/10")) + phrase(164, 159, "RIVERSIDE HARDWARE") + line(164, (423, "$9.00"))
+    w += line(187, (43, "07/10"), (101, "08/10")) + phrase(187, 159, "JOES DINER MOUNT") + line(187, (423, "$7.00"))
+    w += phrase(176, 244, "VERNON IL")
+    first, second = mastercard._page_rows(w, 2)
+    assert " ".join(first.tokens()) == "05/10 06/10 RIVERSIDE HARDWARE"
+    assert " ".join(second.tokens()) == "07/10 08/10 JOES DINER MOUNT VERNON IL"
+
+
 def test_detect():
     text = " ".join(w.text for w in page1())
     assert mastercard.detect(text)
