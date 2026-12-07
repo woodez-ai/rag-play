@@ -24,7 +24,7 @@ import psycopg
 
 CATEGORIES = [
     "groceries", "dining", "coffee", "alcohol", "gas", "transport", "travel", "shopping",
-    "home", "health", "personal_care", "entertainment", "subscriptions", "utilities",
+    "home", "health", "pet", "personal_care", "entertainment", "subscriptions", "utilities",
     "insurance", "education", "government", "charity", "fees", "payment", "other",
 ]
 # "fees" and "payment" come from the transaction type, never from a merchant, so the LLM
@@ -108,7 +108,8 @@ Return:
   "coffee" = coffee shops; "dining" = restaurants, bars, cafes, food delivery;
   "subscriptions" = software, apps, streaming, web hosting and other recurring digital services;
   "utilities" = phone, mobile, internet, electricity, water; "home" = hardware, furniture,
-  home improvement; "health" = pharmacies, drugstores, clinics, gyms and gym memberships; "shopping" = general
+  home improvement; "health" = pharmacies, drugstores, clinics, gyms and gym memberships;
+  "pet" = pet stores, pet food and supplies, veterinarians, grooming, boarding; "shopping" = general
   retail and online stores; "transport" = transit, taxis, parking, tolls, car services;
   "entertainment" = events, museums, attractions, lottery; "travel" = hotels, resorts,
   airlines. Use "other" only when the description fits none of these.

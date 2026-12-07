@@ -107,6 +107,7 @@ CATEGORY_GUIDE = """coffee = coffee shops; dining = restaurants, fast food, bars
 groceries = supermarkets; gas = gas stations; transport = transit, taxis, parking, tolls, car
 dealers and repair; travel = hotels, airlines, resorts; shopping = general retail and online
 stores; home = hardware stores, furniture, home improvement; health = pharmacies, clinics, gyms;
+pet = pet stores, pet food and supplies, vets, grooming;
 subscriptions = software, apps, streaming, web hosting; utilities = phone, mobile, internet,
 electricity; entertainment = events, museums, sports, lottery; alcohol = liquor/beer/wine stores;
 payment = card payments."""
