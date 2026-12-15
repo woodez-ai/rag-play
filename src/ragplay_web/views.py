@@ -77,6 +77,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         prev_month = stats.previous(month)
         prev = stats.summary(conn, prev_month) if prev_month in months else None
         cats = stats.by_category(conn, month)
+        top_purchases = stats.top_purchases(conn, month)
         trend = stats.trend(conn, month)
         _, budget_items = budgets.status(conn, month)
     change = None
@@ -88,6 +89,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         "change_abs": abs(change) if change is not None else None,
         "month_start": stats.bounds(month)[0], "month_end": stats.bounds(month)[1] - timedelta(days=1),
         "cats": [(c, a, float(a / top * 100)) for c, a in cats],
+        "top_purchases": top_purchases,
         "budgets": [(b, min(float(b.pct_used), 100.0)) for b in budget_items],
         "over": sum(b.status == "over" for b in budget_items),
         "chart": {"labels": [m for m, _ in trend], "values": [float(v) for _, v in trend], "month": month},

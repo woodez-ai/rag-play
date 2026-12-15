@@ -57,19 +57,19 @@
 </section>
 
 <div class="grid-2">
-  <section class="card">
-    <div class="card-head"><h2>By category</h2><a class="small" href="{% url 'spending' %}?from={{ month_start|date:'Y-m-d' }}&to={{ month_end|date:'Y-m-d' }}">All transactions →</a></div>
-    <ul class="bars">
-      {% for c, amount, pct in cats %}
-        <li>
-          <a class="bar-link" href="{% url 'spending' %}?category={{ c }}&from={{ month_start|date:'Y-m-d' }}&to={{ month_end|date:'Y-m-d' }}"><div class="bar-label"><span>{{ c|label }}</span><span class="num">{{ amount|money }}</span></div>
-          <div class="bar"><div class="bar-fill" style="width: {{ pct|floatformat:1 }}%"></div></div></a>
-        </li>
-      {% empty %}<li class="muted">No spending this month.</li>{% endfor %}
-    </ul>
-  </section>
-
   <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>By category</h2><a class="small" href="{% url 'spending' %}?from={{ month_start|date:'Y-m-d' }}&to={{ month_end|date:'Y-m-d' }}">All transactions →</a></div>
+      <ul class="bars">
+        {% for c, amount, pct in cats %}
+          <li>
+            <a class="bar-link" href="{% url 'spending' %}?category={{ c }}&from={{ month_start|date:'Y-m-d' }}&to={{ month_end|date:'Y-m-d' }}"><div class="bar-label"><span>{{ c|label }}</span><span class="num">{{ amount|money }}</span></div>
+            <div class="bar"><div class="bar-fill" style="width: {{ pct|floatformat:1 }}%"></div></div></a>
+          </li>
+        {% empty %}<li class="muted">No spending this month.</li>{% endfor %}
+      </ul>
+    </section>
+
     <section class="card">
       <div class="card-head"><h2>Budgets</h2><a class="small" href="{% url 'budgets' %}?month={{ month }}">Manage →</a></div>
       {% if budgets %}
@@ -88,6 +88,31 @@
         </ul>
       {% else %}
         <p class="muted">No budgets yet. <a href="{% url 'budgets' %}">Add one</a> to track a category or your total spending.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Biggest purchases</h2><a class="small" href="{% url 'spending' %}?from={{ month_start|date:'Y-m-d' }}&to={{ month_end|date:'Y-m-d' }}">All transactions →</a></div>
+      {% if top_purchases %}
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>Date</th><th>Merchant</th><th>Category</th><th class="r">Amount</th></tr></thead>
+            <tbody>
+            {% for p in top_purchases %}
+              <tr>
+                <td class="nowrap">{{ p.txn_date|date:"M j" }}</td>
+                <td><a class="plain strong" href="{% url 'spending' %}?merchant={{ p.merchant|urlencode }}">{{ p.merchant }}</a></td>
+                <td>{% if p.category %}<a class="cat cat-link" href="{% url 'spending' %}?category={{ p.category }}&from={{ month_start|date:'Y-m-d' }}&to={{ month_end|date:'Y-m-d' }}">{{ p.category|label }}</a>{% endif %}</td>
+                <td class="r num">{{ p.amount|money }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No purchases this month.</p>
       {% endif %}
     </section>
 

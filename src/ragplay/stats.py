@@ -19,6 +19,14 @@ class MonthSummary:
     complete: bool             # data covers the whole month
 
 
+@dataclass
+class Purchase:
+    txn_date: date
+    merchant: str       # falls back to description_raw when not normalised
+    category: str | None
+    amount: Decimal
+
+
 def months(conn: psycopg.Connection) -> list[str]:
     """Months with any spending, newest first."""
     return [r[0] for r in conn.execute(
@@ -51,6 +59,16 @@ def by_category(conn: psycopg.Connection, month: str) -> list[tuple[str, Decimal
         f"""SELECT coalesce(category, 'other'), sum(amount) FROM transactions
             WHERE {SPEND} AND txn_date >= %s AND txn_date < %s GROUP BY 1 HAVING sum(amount) > 0
             ORDER BY 2 DESC""", (start, nxt)).fetchall()
+
+
+def top_purchases(conn: psycopg.Connection, month: str, n: int = 5) -> list[Purchase]:
+    """The n largest purchases in the month, biggest first. Purchases only: a refund never
+    offsets or outranks one."""
+    start, nxt = bounds(month)
+    return [Purchase(*r) for r in conn.execute(
+        """SELECT txn_date, coalesce(merchant, description_raw), category, amount
+           FROM transactions WHERE type = 'purchase' AND txn_date >= %s AND txn_date < %s
+           ORDER BY amount DESC, txn_date DESC LIMIT %s""", (start, nxt, n))]
 
 
 def trend(conn: psycopg.Connection, end_month: str, n: int = 12) -> list[tuple[str, Decimal]]:
