@@ -76,6 +76,17 @@ def test_dashboard_numbers_match_ground_truth(data, client):
     assert b'id="trend-data"' in r.content
 
 
+def test_dashboard_top_purchases_are_the_months_five_largest(data, client):
+    _, truth = data
+    r = client.get("/?month=2025-12")
+    rows = r.context["top_purchases"]
+    biggest = sorted((D(t["amount"]) for t in truth
+                      if t["txn_date"].startswith("2025-12") and t["type"] == "purchase"), reverse=True)[:5]
+    assert [p.amount for p in rows] == biggest
+    assert all(p.merchant for p in rows)
+    assert b"Biggest purchases" in r.content and str(biggest[0]).encode() in r.content.replace(b",", b"")
+
+
 def test_dashboard_defaults_to_latest_month_and_flags_partial(data, client):
     c, _ = data
     r = client.get("/?month=not-a-month")
