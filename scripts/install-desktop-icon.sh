@@ -1,7 +1,7 @@
 #!/bin/bash
 # Put one double-clickable icon on the macOS Desktop:
 #
-#   RAG Play.app  -> scripts/ragplay-app.sh menu
+#   Wood Expenses.app  -> scripts/ragplay-app.sh menu
 #
 # Clicking it shows a short menu with every action — Start, Stop, Restart,
 # Open in browser, Show log — and the current status at the top. It is a tiny
@@ -19,9 +19,9 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONTROL="$REPO/scripts/ragplay-app.sh"
 DEST="${DEST:-$HOME/Desktop}"
 ICON_DIR="$REPO/.run/icons"
-APP_NAME="RAG Play"
+APP_NAME="Wood Expenses"
 # Installed by an earlier version of this script; removed on sight.
-LEGACY=("RAG Play Start" "RAG Play Stop" "RAG Play Restart")
+LEGACY=("RAG Play" "RAG Play Start" "RAG Play Stop" "RAG Play Restart")
 
 [ -f "$CONTROL" ] || { echo "Missing $CONTROL" >&2; exit 1; }
 chmod +x "$CONTROL"
@@ -38,10 +38,10 @@ remove_apps() {
 
 # Credit-card icon: generated once by scripts/make_card_icons.py (needs the venv).
 ensure_icon() {
-    [ -f "$ICON_DIR/ragplay.icns" ] && return 0
+    [ -f "$ICON_DIR/woodexpenses.icns" ] && return 0
     if [ -x "$REPO/.venv/bin/python" ]; then
         echo "drawing the credit-card icon..."
-        "$REPO/.venv/bin/python" "$REPO/scripts/make_card_icons.py" "$ICON_DIR" ragplay || \
+        "$REPO/.venv/bin/python" "$REPO/scripts/make_card_icons.py" "$ICON_DIR" woodexpenses || \
             echo "could not draw the icon; the launcher will use the default app icon" >&2
     else
         echo "no .venv — the launcher will use the default app icon" >&2
@@ -63,7 +63,7 @@ make_app() {
     <key>CFBundleName</key><string>$APP_NAME</string>
     <key>CFBundleDisplayName</key><string>$APP_NAME</string>
     <key>CFBundleExecutable</key><string>launcher</string>
-    <key>CFBundleIdentifier</key><string>local.ragplay.launcher</string>
+    <key>CFBundleIdentifier</key><string>local.woodexpenses.launcher</string>
     <key>CFBundleIconFile</key><string>app</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -81,7 +81,7 @@ CONTROL="$CONTROL"
 
 if [ ! -x "\$CONTROL" ]; then
     osascript -e 'tell me to activate' \\
-              -e "display alert \"RAG Play\" message \"Control script not found:
+              -e "display alert \"Wood Expenses\" message \"Control script not found:
 \$CONTROL
 The repo may have moved. Re-run install-desktop-icon.sh.\" as critical" >/dev/null 2>&1
     exit 1
@@ -91,8 +91,8 @@ exec "\$CONTROL" menu
 LAUNCHER
     chmod +x "$macos/launcher"
 
-    if [ -f "$ICON_DIR/ragplay.icns" ]; then
-        cp "$ICON_DIR/ragplay.icns" "$res/app.icns"
+    if [ -f "$ICON_DIR/woodexpenses.icns" ]; then
+        cp "$ICON_DIR/woodexpenses.icns" "$res/app.icns"
     fi
 
     # Clear the quarantine bit and nudge Finder/LaunchServices to notice the icon.
@@ -112,5 +112,5 @@ ensure_icon
 make_app
 
 echo
-echo "Done. Double-click 'RAG Play' on the Desktop and pick an action."
+echo "Done. Double-click 'Wood Expenses' on the Desktop and pick an action."
 echo "Successful actions report back with a notification; the first one may ask to allow them."

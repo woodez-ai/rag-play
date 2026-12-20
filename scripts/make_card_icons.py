@@ -36,8 +36,21 @@ CARD_BOTTOM = (120, 56, 150)   # violet
 CHIP_LIGHT = (240, 206, 122)
 CHIP_DARK = (196, 152, 62)
 
+# The "Wood" app family: Wood Capital's icon is a navy rounded tile inset from
+# the canvas, a glyph on top, a bold white monogram below. Measured from
+# Wood Capital.app/Contents/Resources/applet.icns so the two sit side by side.
+TILE_BG = (11, 31, 58)
+TILE_INSET = 0.0947           # margin on each side, as a fraction of the canvas
+TILE_RADIUS = 0.19            # corner radius, as a fraction of the tile
+MONOGRAM = "WE"               # Wood Expenses, next to Wood Capital's WC
+MONOGRAM_FONTS = [
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "/System/Library/Fonts/Helvetica.ttc",
+]
+
 BADGES = {
-    "ragplay": (None, None),            # plain card — the Desktop launcher
+    "woodexpenses": (None, None),       # the Desktop launcher: card on the navy tile
+    "ragplay": (None, None),            # plain card, no tile
     "start":   ((38, 166, 94), "play"),
     "stop":    ((202, 56, 56), "square"),
     "restart": ((224, 152, 32), "refresh"),
@@ -182,7 +195,47 @@ def draw_badge(canvas: Image.Image, color, glyph: str) -> None:
                      fill=(255, 255, 255, 255))
 
 
+def monogram_font(size: int):
+    from PIL import ImageFont
+    for path in MONOGRAM_FONTS:
+        try:
+            if path.endswith(".ttc"):
+                return ImageFont.truetype(path, size, index=1)   # Helvetica Bold
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return None
+
+
+def render_tile() -> Image.Image:
+    """The Desktop icon: the card on the Wood-family navy tile, over 'WE'."""
+    big = SIZE * SS
+    canvas = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+
+    inset = int(big * TILE_INSET)
+    tile_w = big - 2 * inset
+    tile = Image.new("RGBA", (tile_w, tile_w), (*TILE_BG, 255))
+    tile.putalpha(rounded_mask(tile_w, tile_w, int(tile_w * TILE_RADIUS)))
+    canvas.alpha_composite(tile, (inset, inset))
+
+    # The card, drawn centred on its own layer then lifted into the upper half.
+    layer = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    draw_card(layer, width_frac=0.50)
+    canvas.alpha_composite(layer, (0, 0), (0, int(big * 0.12), big, big))
+
+    # Monogram, centred under the card.
+    font = monogram_font(int(big * 0.225))
+    draw = ImageDraw.Draw(canvas)
+    if font is not None:
+        box = draw.textbbox((0, 0), MONOGRAM, font=font)
+        draw.text((big / 2 - (box[2] + box[0]) / 2, int(big * 0.70) - (box[3] + box[1]) / 2),
+                  MONOGRAM, font=font, fill=(255, 255, 255, 255))
+    return canvas.resize((SIZE, SIZE), Image.LANCZOS)
+
+
 def render(action: str) -> Image.Image:
+    if action == "woodexpenses":
+        return render_tile()
     big = SIZE * SS
     canvas = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     color, glyph = BADGES[action]
