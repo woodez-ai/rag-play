@@ -109,7 +109,9 @@ dealers and repair; travel = hotels, airlines, resorts; shopping = general retai
 stores; home = hardware stores, furniture, home improvement; health = pharmacies, clinics, gyms;
 pet = pet stores, pet food and supplies, vets, grooming;
 subscriptions = software, apps, streaming, web hosting; utilities = phone, mobile, internet,
-electricity; entertainment = events, museums, sports, lottery; alcohol = liquor/beer/wine stores;
+electricity; entertainment = events, museums, attractions, lottery (watching, not playing);
+sports_activity = taking part in sport: team and club fees, league registration, coaching,
+ice and field time, tournaments; alcohol = liquor/beer/wine stores;
 payment = card payments."""
 
 SYSTEM = """You answer questions about the user's credit card transactions ({first} to {last}).

@@ -279,8 +279,11 @@ rag categories review                   # walk through model choices: Enter keep
 ```
 
 Categories: groceries, dining, coffee, alcohol, gas, transport, travel, shopping, home, health, pet,
-personal_care, entertainment, subscriptions, utilities, insurance, education, government,
-charity, fees, payment, other.
+personal_care, entertainment, sports_activity, subscriptions, utilities, insurance, education,
+government, charity, fees, payment, transfer, other.
+
+`entertainment` is watching or attending; `sports_activity` is taking part — team and club fees,
+league registration, coaching, ice and field time, tournaments.
 
 ### Question history (trace log)
 
