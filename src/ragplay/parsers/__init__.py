@@ -42,6 +42,7 @@ class ParsedStatement:
     fees: Decimal
     new_balance: Decimal
     transactions: list[ParsedTxn] = field(default_factory=list)
+    account_label: str | None = None  # bank accounts only ('TD Chequing'); NULL for cards
 
 
 class ParseError(ValueError):

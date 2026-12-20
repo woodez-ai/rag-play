@@ -11,6 +11,31 @@ from ragplay.parsers import ParsedStatement
 ZERO = Decimal("0.00")
 
 
+def reconcile_csv(statements: list[ParsedStatement], rows: list) -> list[str]:
+    """Checks for a bank CSV export, which has no summary box to reconcile against.
+
+    What a CSV can still prove: every line became exactly one transaction, no amount was
+    lost or had its sign flipped the wrong way, and no date escaped its statement's period.
+    `rows` is the bank_csv.Row list read from the file.
+    """
+    errors = []
+    parsed = [t for s in statements for t in s.transactions]
+    if not parsed:
+        errors.append("no transactions parsed")
+    if len(parsed) != len(rows):
+        errors.append(f"row count: parsed {len(parsed)} vs {len(rows)} in the file")
+    # The ledger stores spending positive, the export prints it negative.
+    got, want = sum((t.amount for t in parsed), ZERO), -sum((r.cad for r in rows), ZERO)
+    if got != want:
+        errors.append(f"total: parsed {got} vs file {want} (off by {got - want})")
+    for s in statements:
+        out = [t for t in s.transactions if not (s.period_start <= t.txn_date <= s.period_end)]
+        if out:
+            errors.append(f"account ...{s.card_last4}: {len(out)} transaction(s) dated outside "
+                          f"{s.period_start}..{s.period_end}")
+    return errors
+
+
 def reconcile(s: ParsedStatement) -> list[str]:
     """Return a list of failed checks (empty = reconciled)."""
     def total(*kinds: str) -> Decimal:

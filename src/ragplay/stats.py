@@ -76,9 +76,11 @@ def categories(conn: psycopg.Connection) -> list[str]:
 
 
 def accounts(conn: psycopg.Connection) -> list[tuple[str, str]]:
-    """(card_last4, label) per card account that has statements, e.g. ("9369", "Mastercard ...9369")."""
-    return [(last4, f"{issuer} ...{last4}") for last4, issuer in conn.execute(
-        """SELECT card_last4, max(issuer) FROM statements GROUP BY 1 ORDER BY 2, 1""")]
+    """(last4, label) per account that has statements: cards ("9369", "Mastercard ...9369")
+    and bank accounts ("1047", "TD Chequing ...1047")."""
+    return [(last4, f"{label or issuer} ...{last4}") for last4, issuer, label in conn.execute(
+        """SELECT card_last4, max(issuer), max(account_label)
+           FROM statements GROUP BY 1 ORDER BY 2, 1""")]
 
 
 def statements(conn: psycopg.Connection) -> list[tuple]:
