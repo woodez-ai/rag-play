@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start, stop, restart or check the RAG Play web UI (Django, `rag web`).
+# Start, stop, restart or check the Wood Expenses web UI (Django, `rag web`).
 #
 # Runs the server inside the repo's Python virtual environment (.venv), detached
 # from the launching shell, so it survives Terminal/Finder closing.
@@ -56,7 +56,7 @@ cmd_start() {
 
     local pid
     if pid="$(running_pid)"; then
-        note "RAG Play is already running (pid $pid) on http://127.0.0.1:$(current_port)/"
+        note "Wood Expenses is already running (pid $pid) on http://127.0.0.1:$(current_port)/"
         [ "$open_flag" = "--open" ] && open "http://127.0.0.1:$(current_port)/"
         return 0
     fi
@@ -83,13 +83,13 @@ cmd_start() {
     local i
     for i in $(seq 1 60); do
         if ! kill -0 "$new_pid" 2>/dev/null; then
-            note "RAG Play failed to start. Last lines of $LOG_FILE:"
+            note "Wood Expenses failed to start. Last lines of $LOG_FILE:"
             tail -n 20 "$LOG_FILE"
             rm -f "$PID_FILE"
             return 1
         fi
         if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
-            note "RAG Play is running (pid $new_pid) on http://127.0.0.1:$port/"
+            note "Wood Expenses is running (pid $new_pid) on http://127.0.0.1:$port/"
             return 0
         fi
         sleep 0.25
@@ -110,7 +110,7 @@ cmd_stop() {
         done
         kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null
         rm -f "$PID_FILE"
-        note "RAG Play stopped (was pid $pid)."
+        note "Wood Expenses stopped (was pid $pid)."
         return 0
     fi
     rm -f "$PID_FILE"
@@ -119,10 +119,10 @@ cmd_stop() {
     stray="$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | head -n 1)"
     if [ -n "$stray" ] && ps -o command= -p "$stray" 2>/dev/null | grep -q "ragplay\|rag web\|runserver"; then
         kill "$stray" 2>/dev/null
-        note "RAG Play stopped (stray pid $stray on port $port)."
+        note "Wood Expenses stopped (stray pid $stray on port $port)."
         return 0
     fi
-    note "RAG Play is not running."
+    note "Wood Expenses is not running."
     return 0
 }
 
@@ -151,12 +151,12 @@ as_quote() { printf '%s' "$1" | tr '"\\' "''"; }
 
 alert() {
     osascript -e 'tell me to activate' \
-              -e "display alert \"RAG Play\" message \"$(as_quote "$1")\" as ${2:-informational}" \
+              -e "display alert \"Wood Expenses\" message \"$(as_quote "$1")\" as ${2:-informational}" \
               >/dev/null 2>&1
 }
 
 notify() {
-    osascript -e "display notification \"$(as_quote "$1")\" with title \"RAG Play\"" \
+    osascript -e "display notification \"$(as_quote "$1")\" with title \"Wood Expenses\"" \
               >/dev/null 2>&1
 }
 
@@ -177,7 +177,7 @@ cmd_menu() {
     local choice="${RAGPLAY_MENU_CHOICE:-}"
     if [ -z "$choice" ]; then
         choice="$(osascript -e 'tell me to activate' \
-            -e "choose from list {$items} with title \"RAG Play\" with prompt \"$prompt\" default items {\"$default\"} OK button name \"Go\" cancel button name \"Close\"" \
+            -e "choose from list {$items} with title \"Wood Expenses\" with prompt \"$prompt\" default items {\"$default\"} OK button name \"Go\" cancel button name \"Close\"" \
             2>/dev/null)"
     fi
     # "false" (cancelled) or empty: nothing to do.

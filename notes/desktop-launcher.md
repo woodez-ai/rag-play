@@ -1,8 +1,11 @@
 # Desktop launcher — run the web UI from one Mac Desktop icon
 
-One double-clickable **RAG Play** icon on the Desktop — a credit card — runs the
-web UI (`rag web`, Django) inside the repo's Python virtual environment. No
-Terminal, no `source .venv/bin/activate`.
+One double-clickable **Wood Expenses** icon on the Desktop — a credit card on the
+navy Wood-family tile — runs the web UI (`rag web`, Django) inside the repo's
+Python virtual environment. No Terminal, no `source .venv/bin/activate`.
+
+The repo, the package and the `rag` CLI keep their own name; **Wood Expenses**
+is what the Desktop app and its menu are called.
 
 Clicking it shows a small menu with the current status at the top and every
 action in one list:
@@ -28,7 +31,7 @@ pop an alert with the error. The app has no Dock icon (`LSUIElement`).
 | File | Purpose |
 | --- | --- |
 | `scripts/ragplay-app.sh` | The control script: `start` / `stop` / `restart` / `status` / `menu`. Everything else is a thin wrapper around it. |
-| `scripts/install-desktop-icon.sh` | Builds the `RAG Play.app` bundle on the Desktop. Re-runnable; `--uninstall` removes it. |
+| `scripts/install-desktop-icon.sh` | Builds the `Wood Expenses.app` bundle on the Desktop. Re-runnable; `--uninstall` removes it. |
 | `scripts/make_card_icons.py` | Draws the credit-card `.icns` icon with Pillow + `iconutil`. |
 | `.gitignore` | Added `.run/` (pid, log and generated icons). |
 
@@ -71,15 +74,27 @@ The same control script works without the icon:
 ## The icon
 
 `scripts/make_card_icons.py` draws a credit card (the app reads credit-card
-statements) at 1024px and converts it to `.icns` with `iconutil`. It can also
-draw badged variants — `start` (green play), `stop` (red square), `restart`
-(amber refresh) — left in place in case per-action icons are ever wanted again;
-the Desktop launcher uses the plain `ragplay` card.
+statements) at 1024px and converts it to `.icns` with `iconutil`.
+
+The Desktop launcher uses `woodexpenses`: the card sitting on the same navy
+rounded tile as **Wood Capital**, with a bold white **WE** monogram under it, so
+the two read as one family. Tile colour `#0B1F3A`, inset and corner radius were
+measured from `Wood Capital.app/Contents/Resources/applet.icns`; change
+`TILE_BG`, `TILE_INSET`, `TILE_RADIUS` or `MONOGRAM` at the top of the script to
+follow that app if it ever changes.
+
+Other variants it can draw: `ragplay` (the bare card, no tile) and badged cards
+`start` (green play), `stop` (red square), `restart` (amber refresh), kept in
+case per-action icons are ever wanted again.
 
 ```bash
-.venv/bin/python scripts/make_card_icons.py              # all variants to .run/icons/
-.venv/bin/python scripts/make_card_icons.py .run/icons ragplay
+.venv/bin/python scripts/make_card_icons.py              # every variant to .run/icons/
+.venv/bin/python scripts/make_card_icons.py .run/icons woodexpenses
 ```
+
+macOS Tahoe masks every icon into its rounded-square shape and puts a light
+background behind anything transparent — which is why the bare card looked like
+a small card floating on a white tile. Drawing our own tile avoids that.
 
 ## Installing / reinstalling
 
@@ -92,8 +107,8 @@ DEST=~/Applications ./scripts/install-desktop-icon.sh
 The bundle hardcodes the repo path, so **re-run the installer if the repo
 moves**; the launcher shows an alert instead of failing silently in that case.
 The installer also clears the quarantine attribute, so Gatekeeper does not block
-the first double-click, and deletes the three-icon layout an earlier version of
-this script installed.
+the first double-click, and deletes what earlier versions of this script
+installed (the three Start/Stop/Restart icons, and `RAG Play.app`).
 
 ## Notes and limits
 
@@ -114,8 +129,10 @@ Checked on 2026-12-20 on this Mac:
 - menu → Restart → new pid, HTTP 200 again
 - menu → Stop → process gone, port released; second stop says "not running"
 - menu → Close → nothing changes, exit 0
-- the installed `RAG Play.app` launcher drives Start and Stop correctly
+- the installed `Wood Expenses.app` launcher drives Start and Stop correctly
 - `start` from a shell that exits immediately → server still serving 3s later
 - port already taken by another process → refuses, suggests `--port 8001`
 - every AppleScript snippet compiles (`osacompile`), in both status states
-- installing removed the three old icons and left exactly one on the Desktop
+- installing removed the older icons and left exactly one on the Desktop
+- after the rename, the installed `Wood Expenses.app` still starts (HTTP 200)
+  and stops cleanly, and `RAG Play.app` is gone

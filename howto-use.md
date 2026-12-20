@@ -55,7 +55,7 @@ The dot at the bottom of the sidebar shows whether the database and Ollama are r
 
 ### Without the terminal
 
-One credit-card icon on the Desktop — **RAG Play** — runs the same web UI in the virtual
+One credit-card icon on the Desktop — **Wood Expenses** — runs the same web UI in the virtual
 environment, no terminal needed. Clicking it shows the current status and a menu: start, stop,
 restart, open in browser, show log. Install it once with `./scripts/install-desktop-icon.sh`;
 see [notes/desktop-launcher.md](notes/desktop-launcher.md).
