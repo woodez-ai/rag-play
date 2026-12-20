@@ -1,4 +1,7 @@
-"""Parser for TD bank account CSV exports (chequing and savings).
+"""Parser for bank account CSV exports (chequing and savings).
+
+The layout below is what RBC and TD both export; the file itself never names the bank,
+so the name shown in the app comes from RAGPLAY_BANK_ISSUER in .env (see issuer()).
 
 Unlike the card parsers this reads a CSV, not a PDF, so it takes a path rather than pages
 and can return more than one statement: one per account number in the file.
@@ -30,7 +33,18 @@ from ragplay.parsers import ParsedStatement, ParsedTxn, ParseError
 
 HEADER = ("Account Type", "Account Number", "Transaction Date", "Description 1", "CAD$")
 DATE_FMT = "%m/%d/%Y"
-ISSUER = "TD"
+DEFAULT_ISSUER = "Bank"
+
+
+def issuer() -> str:
+    """The bank's name for the dashboard, from RAGPLAY_BANK_ISSUER in .env (e.g. "RBC").
+
+    A CSV export carries the account type and number but never the bank, and guessing it
+    from the transaction descriptors gets it wrong: an account full of "TD INSURANCE"
+    payments can be an RBC account.
+    """
+    load_dotenv(Path(__file__).resolve().parents[3] / ".env")
+    return os.environ.get("RAGPLAY_BANK_ISSUER", "").strip() or DEFAULT_ISSUER
 
 # Ordered: first match wins. Everything that falls through is spending.
 #
@@ -105,7 +119,8 @@ def read_rows(path: Path) -> list[Row]:
     with path.open(encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)          # quoted commas are common in Description 1
         if reader.fieldnames is None or not detect(",".join(reader.fieldnames)):
-            raise ParseError(f"{path.name}: not a TD account export (header: {reader.fieldnames})")
+            raise ParseError(f"{path.name}: not a bank account CSV export "
+                             f"(header: {reader.fieldnames})")
         rows: list[Row] = []
         for n, r in enumerate(reader, start=2):   # line 1 is the header
             if not any((v or "").strip() for v in r.values()):
@@ -152,6 +167,7 @@ def parse(path: Path) -> list[ParsedStatement]:
         by_account.setdefault(row.account, []).append(row)
 
     own = own_name_re()
+    bank = issuer()
     out: list[ParsedStatement] = []
     for account, account_rows in by_account.items():
         last4 = _last4(account)
@@ -172,8 +188,8 @@ def parse(path: Path) -> list[ParsedStatement]:
             return sum((t.amount for t in txns if t.type in kinds), Decimal("0.00"))
 
         out.append(ParsedStatement(
-            parser="bank_csv", issuer=ISSUER, card_last4=last4,
-            account_label=f"{ISSUER} {account_rows[0].account_type}".strip(),
+            parser="bank_csv", issuer=bank, card_last4=last4,
+            account_label=f"{bank} {account_rows[0].account_type}".strip(),
             period_start=min(dates), period_end=max(dates),
             previous_balance=Decimal("0.00"),       # a CSV export carries no balances
             new_balance=Decimal("0.00"),

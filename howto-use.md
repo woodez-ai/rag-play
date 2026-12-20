@@ -20,7 +20,7 @@ You need these once:
 |---|---|
 | The Python environment, with the web extra | `source .venv/bin/activate`, then `uv pip install -e '.[web]'` (only once) |
 | Ollama running, with both models | `ollama list` shows `qwen3:8b` and `mxbai-embed-large` |
-| Database settings in `.env` (repo root, gitignored) | `DB_HOST`, `DB`, `DB_USER`, `DB_PASSWORD`, `DB_READER_USER`, `DB_READER_PASSWORD`; optionally `RAGPLAY_OWN_NAMES` for bank e-transfers |
+| Database settings in `.env` (repo root, gitignored) | `DB_HOST`, `DB`, `DB_USER`, `DB_PASSWORD`, `DB_READER_USER`, `DB_READER_PASSWORD`; optionally `RAGPLAY_BANK_ISSUER` and `RAGPLAY_OWN_NAMES` for bank accounts |
 | The database tables | `rag db migrate`, then `rag db check` |
 
 Every command below assumes the environment is active:
@@ -203,8 +203,10 @@ rag ingest bank-account-statements/     # one statement per account in each CSV
 rag ingest bank-account-statements/ --dry-run
 ```
 
-Export from TD as CSV with the default columns (`Account Type, Account Number, Transaction
-Date, Cheque Number, Description 1, Description 2, CAD$, USD$`). Drop each new export in the
+Export from your bank as CSV with the default columns (`Account Type, Account Number,
+Transaction Date, Cheque Number, Description 1, Description 2, CAD$, USD$` — what RBC and TD
+both produce). The file never names the bank, so set `RAGPLAY_BANK_ISSUER` in `.env` (e.g.
+`RBC`) for the name shown beside the account; unset, accounts are labelled "Bank". Drop each new export in the
 folder and run the same command: rows already loaded are skipped individually, so an export
 whose period overlaps an earlier one adds only the new transactions. The `already in` column
 says how many were skipped. Only the last 4 digits of the account number are stored, and
