@@ -16,6 +16,14 @@ HEADER = ("Account Type,Account Number,Transaction Date,Cheque Number,"
           "Description 1,Description 2,CAD$,USD$")
 
 
+@pytest.fixture(autouse=True)
+def neutral_settings(monkeypatch):
+    """Never read the developer's own .env: these settings are what is under test.
+    Setting them in the environment also stops load_dotenv() overriding them."""
+    monkeypatch.setenv("RAGPLAY_BANK_ISSUER", "")
+    monkeypatch.setenv("RAGPLAY_OWN_NAMES", "")
+
+
 def write_csv(tmp_path, *rows, name="export.csv", header=HEADER, bom=True):
     path = tmp_path / name
     text = "\n".join([header, *rows]) + "\n"
@@ -23,7 +31,18 @@ def write_csv(tmp_path, *rows, name="export.csv", header=HEADER, bom=True):
     return path
 
 
-def test_detect_accepts_the_td_header_and_rejects_others():
+def test_issuer_comes_from_the_environment(monkeypatch, tmp_path):
+    """The CSV never names the bank, so it must not be guessed from the transactions."""
+    path = write_csv(tmp_path, "Chequing,11111-5550000,1/5/2026,,INSURANCE TD INS/TD ASSUR,,-12.95,")
+    monkeypatch.setenv("RAGPLAY_BANK_ISSUER", "RBC")
+    [s] = bank_csv.parse(path)
+    assert (s.issuer, s.account_label) == ("RBC", "RBC Chequing")
+    monkeypatch.setenv("RAGPLAY_BANK_ISSUER", "")
+    [s] = bank_csv.parse(path)
+    assert s.issuer == bank_csv.DEFAULT_ISSUER
+
+
+def test_detect_accepts_the_header_and_rejects_others():
     assert bank_csv.detect(HEADER)
     assert not bank_csv.detect("Date,Description,Amount")
 
@@ -35,9 +54,9 @@ def test_parses_rows_and_flips_the_sign(tmp_path):
         "Chequing,11111-5550000,2/3/2026,,INSURANCE ACME ASSUR,,-189.73,",
     )
     [s] = bank_csv.parse(path)
-    assert s.parser == "bank_csv" and s.issuer == "TD"
+    assert s.parser == "bank_csv" and s.issuer == bank_csv.DEFAULT_ISSUER
     assert s.card_last4 == "0000"              # last 4 digits only, never the full number
-    assert s.account_label == "TD Chequing"
+    assert s.account_label == f"{bank_csv.DEFAULT_ISSUER} Chequing"
     assert (s.period_start, s.period_end) == (date(2026, 1, 12), date(2026, 2, 3))
     # The export prints withdrawals negative; the ledger stores spending positive.
     assert [t.amount for t in s.transactions] == [Decimal("172.44"), Decimal("189.73")]
@@ -109,7 +128,8 @@ def test_one_statement_per_account_in_the_file(tmp_path):
     )
     out = bank_csv.parse(path)
     assert sorted(s.card_last4 for s in out) == ["0000", "0000"]
-    assert sorted(s.account_label for s in out) == ["TD Chequing", "TD Savings"]
+    b = bank_csv.DEFAULT_ISSUER
+    assert sorted(s.account_label for s in out) == [f"{b} Chequing", f"{b} Savings"]
 
 
 def test_cheque_number_and_second_description_are_kept(tmp_path):
@@ -136,7 +156,7 @@ def test_bad_rows_fail_loudly(tmp_path, row, message):
 
 def test_a_file_that_is_not_an_export_is_rejected(tmp_path):
     path = write_csv(tmp_path, "1/5/2026,coffee,-4.50", header="Date,Description,Amount")
-    with pytest.raises(ParseError, match="not a TD account export"):
+    with pytest.raises(ParseError, match="not a bank account CSV export"):
         bank_csv.parse(path)
 
 

@@ -105,13 +105,14 @@ def write_bank_csv(path, rows):
     return path
 
 
-def test_bank_csv_loads_with_the_ledger_sign_convention(conn, tmp_path):
+def test_bank_csv_loads_with_the_ledger_sign_convention(conn, tmp_path, monkeypatch):
+    monkeypatch.setenv("RAGPLAY_BANK_ISSUER", "Testbank")   # not the developer's own .env
     r = ingest.ingest_file(conn, write_bank_csv(tmp_path / "jan.csv", JANUARY))
     assert r.status == "loaded" and r.transactions == 5 and r.duplicates == 0
 
     kind, label, last4 = conn.execute(
         "SELECT kind, account_label, card_last4 FROM statements").fetchone()
-    assert (kind, label, last4) == ("bank", "TD Chequing", "0000")
+    assert (kind, label, last4) == ("bank", "Testbank Chequing", "0000")
 
     by_type = dict(conn.execute("SELECT type, count(*) FROM transactions GROUP BY 1"))
     assert by_type == {"purchase": 3, "fee": 1, "payment": 1}
