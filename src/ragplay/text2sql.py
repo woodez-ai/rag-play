@@ -29,20 +29,27 @@ NUM_CTX = 8192
 SCHEMA_DOC = """\
 Tables (PostgreSQL 17):
 
-statements -- one row per monthly credit card statement
+statements -- one row per monthly credit card statement, or per bank account CSV export
   id bigint, card_last4 char(4), period_start date, period_end date,
   previous_balance numeric(12,2), closing_balance numeric(12,2),
   total_purchases numeric(12,2), total_payments numeric(12,2) -- negative,
-  total_fees numeric(12,2), total_interest numeric(12,2)
+  total_fees numeric(12,2), total_interest numeric(12,2),
+  kind text            -- 'card' (credit card) | 'bank' (chequing/savings account)
+  account_label text   -- 'TD Chequing', 'TD Savings'; NULL for cards
+  -- balances are only meaningful for kind = 'card'; a CSV export carries none
 
-transactions -- one row per line on a statement
+transactions -- one row per line on a statement, cards and bank accounts alike
   id bigint, statement_id bigint -> statements.id,
   txn_date date        -- when the purchase happened (use this for "when" questions)
   post_date date,
   merchant text        -- clean name, e.g. 'Starbucks', 'Trader Joe''s'
   description_raw text -- as printed by the bank, e.g. 'SQ *BLUE BOTTLE COF 0423 OAKLAND CA'
-  amount numeric(12,2) -- purchases/fees/interest POSITIVE; payments and refunds NEGATIVE
-  type text            -- 'purchase' | 'refund' | 'payment' | 'fee' | 'interest'
+  amount numeric(12,2) -- purchases/fees/interest POSITIVE; payments, refunds and
+                       -- transfers NEGATIVE... money spent is always positive
+  type text            -- 'purchase' | 'refund' | 'payment' | 'fee' | 'interest' | 'transfer'
+                       -- 'payment' from a bank account = paying off a credit card, whose
+                       -- purchases are already itemised: never count it as spending.
+                       -- 'transfer' = moved between the owner's own accounts: not spending.
   category text        -- one of: {categories}
 
 merchant_categories -- one row per merchant
@@ -52,7 +59,9 @@ merchant_categories -- one row per merchant
 RULES = """\
 Conventions:
 - "Spending"/"spent" = SUM(amount) over type IN ('purchase', 'refund') (refunds net off).
-  Never include payments. Fees and interest only when asked.
+  Never include payments or transfers. Fees and interest only when asked. This holds for
+  credit cards and bank accounts together; do not filter on statements.kind unless the
+  question names one ("from my chequing account", "on my Mastercard").
 - Interest or fees CHARGED: use statements.total_interest / statements.total_fees (by
   period_end), wrapped in COALESCE(..., 0). They may not appear as transactions, and zero
   is a real answer, not missing data.

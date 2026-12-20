@@ -227,6 +227,10 @@ notes/private/
 *.pdf
 !tests/fixtures/**/*.pdf
 cc_statements/
+bank-account-statements/
 
 # Desktop launcher runtime state (pid, log, generated icons)
 .run/
+
+# Planning notes that quote real statement data
+banking-feature.md

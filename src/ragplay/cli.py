@@ -35,8 +35,9 @@ def db_check() -> None:
 @app.command("ingest")
 def ingest_cmd(
     paths: list[Path] = typer.Argument(
-        ..., help="Statement PDFs, page images (<stem>-1.jpg, <stem>-2.jpg, ... = one statement; "
-                  "OCR on macOS needs the 'ocr' extra), or folders of them."),
+        ..., help="Credit card statement PDFs, page images (<stem>-1.jpg, <stem>-2.jpg, ... = "
+                  "one statement; OCR on macOS needs the 'ocr' extra), bank account CSV "
+                  "exports, or folders of them."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Parse and reconcile only."),
     schema: str = typer.Option(db.SCHEMA, help="Target schema (ragplay_test for synthetic)."),
 ) -> None:
@@ -45,7 +46,7 @@ def ingest_cmd(
     conn = None if dry_run else db.connect_owner(schema)
     if conn is not None:
         conn.autocommit = True  # each statement is its own conn.transaction()
-    table = Table("file", "status", "txns", "problems")
+    table = Table("file", "status", "txns", "already in", "problems")
     results = []
     try:
         for f in files:
@@ -53,6 +54,7 @@ def ingest_cmd(
             results.append(r)
             style = {"failed": "red", "skipped": "dim"}.get(r.status, "green")
             table.add_row(r.file, f"[{style}]{r.status}[/]", str(r.transactions),
+                          str(r.duplicates) if r.duplicates else "",
                           "\n".join(r.errors))
     finally:
         if conn is not None:

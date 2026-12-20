@@ -1,8 +1,8 @@
 # rag-play
 
-Ask questions about your own credit card statements in plain English, from a web UI or the
-terminal. The whole pipeline runs locally: a small Ollama model (`qwen3:8b`) and PostgreSQL with
-pgvector. No statement data leaves your network.
+Ask questions about your own credit card statements and bank accounts in plain English, from
+a web UI or the terminal. The whole pipeline runs locally: a small Ollama model (`qwen3:8b`) and
+PostgreSQL with pgvector. No statement data leaves your network.
 
 > "How much did I spend on dining in March?" · "Which subscriptions went up in price?" ·
 > "Am I over my groceries budget this month?" · "Show my hardware store purchases this year."
@@ -21,6 +21,7 @@ pgvector. No statement data leaves your network.
 
 ```
  PDF statements / page photos (OCR) ──► parse + reconcile to the cent ──► PostgreSQL (statements, transactions)
+ bank account CSV exports           ──► parse + dedupe row by row     ──►
                                                         │
                     merchant clean-up + categories ◄────┤  rules → LLM (cached; your fixes win)
                     embeddings (pgvector)          ◄────┘  "merchant: description" text
@@ -37,7 +38,11 @@ Principles:
   code. The model chooses tools and writes the answer, and a check flags any number in the
   answer that isn't in the tool output.
 - **Deterministic ingestion.** One parser per statement layout. A statement loads only if its
-  transactions reconcile with its own totals. Ingest is idempotent (keyed by file hash).
+  transactions reconcile with its own totals. Ingest is idempotent (card statements by file
+  hash, bank CSV rows individually, so overlapping re-exports add only what is new).
+- **One ledger.** Card purchases and bank withdrawals share a table, so every feature covers
+  both. Paying a credit card from the bank, and moving money between your own accounts, are
+  recorded but never counted as spending.
 - **Safety.** Generated SQL runs as a read-only role, as a single SELECT with a timeout and a row
   cap. The web UI binds to 127.0.0.1 only and uses a strict CSP. Statements, traces and eval runs
   are gitignored.
@@ -87,7 +92,8 @@ synthetic statements into the `ragplay_sample` schema. Then run `rag web --schem
 ## Usage
 
 ```bash
-rag ingest cc_statements/ && rag categorize && rag embed   # load statements
+rag ingest cc_statements/ && rag categorize && rag embed   # load card statements
+rag ingest bank-account-statements/                        # chequing/savings CSV exports
 rag web                                                    # web UI at http://127.0.0.1:8000
 rag chat                                                   # or chat in the terminal
 rag ask "How much did I spend on groceries last month?"

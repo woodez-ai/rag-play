@@ -20,7 +20,7 @@ You need these once:
 |---|---|
 | The Python environment, with the web extra | `source .venv/bin/activate`, then `uv pip install -e '.[web]'` (only once) |
 | Ollama running, with both models | `ollama list` shows `qwen3:8b` and `mxbai-embed-large` |
-| Database settings in `.env` (repo root, gitignored) | `DB_HOST`, `DB`, `DB_USER`, `DB_PASSWORD`, `DB_READER_USER`, `DB_READER_PASSWORD` |
+| Database settings in `.env` (repo root, gitignored) | `DB_HOST`, `DB`, `DB_USER`, `DB_PASSWORD`, `DB_READER_USER`, `DB_READER_PASSWORD`; optionally `RAGPLAY_OWN_NAMES` for bank e-transfers |
 | The database tables | `rag db migrate`, then `rag db check` |
 
 Every command below assumes the environment is active:
@@ -192,6 +192,37 @@ rag embed                               # make new transactions searchable by me
 Run all three after adding statements, in that order (the web Import page does all three).
 `rag categorize --redo-llm` re-asks the model about every merchant it categorised before. Your
 own corrections and rule matches stay as they are.
+
+### Load bank account statements
+
+Chequing and savings CSV exports load the same way, so money that leaves the bank directly —
+insurance, hydro, gas, taxes, e-transfers — counts as spending alongside your cards.
+
+```bash
+rag ingest bank-account-statements/     # one statement per account in each CSV
+rag ingest bank-account-statements/ --dry-run
+```
+
+Export from TD as CSV with the default columns (`Account Type, Account Number, Transaction
+Date, Cheque Number, Description 1, Description 2, CAD$, USD$`). Drop each new export in the
+folder and run the same command: rows already loaded are skipped individually, so an export
+whose period overlaps an earlier one adds only the new transactions. The `already in` column
+says how many were skipped. Only the last 4 digits of the account number are stored, and
+`bank-account-statements/` is gitignored.
+
+What does **not** count as spending:
+
+| Row | Why |
+|---|---|
+| Paying a credit card (`MASTERCARD`, `RBC CREDIT CARD`) | The card statement already itemises those purchases; counting both would double them |
+| E-transfers to yourself | Money moved between your own accounts. Set `RAGPLAY_OWN_NAMES` in `.env` to the name(s) your bank prints for you, comma separated; unset, every e-transfer counts as spending |
+| Deposits | Money in, not out |
+| Monthly and overdraft fees, overdraft interest | Charges, not spending: counted only when you ask about fees |
+
+Everything else counts, including e-transfers to other people, scheduled payments and online
+transfers out of the account. The rules live in one list at the top of
+`src/ragplay/parsers/bank_csv.py` (`BANK_RULES`); move a pattern into it to stop those rows
+counting, then re-import.
 
 ### Ask questions
 

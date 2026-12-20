@@ -25,18 +25,34 @@ import psycopg
 CATEGORIES = [
     "groceries", "dining", "coffee", "alcohol", "gas", "transport", "travel", "shopping",
     "home", "health", "pet", "personal_care", "entertainment", "subscriptions", "utilities",
-    "insurance", "education", "government", "charity", "fees", "payment", "other",
+    "insurance", "education", "government", "charity", "fees", "payment", "transfer", "other",
 ]
-# "fees" and "payment" come from the transaction type, never from a merchant, so the LLM
-# can't choose them (it once filed "PLANET FITNESS CLUB FEES" as a bank fee).
-MERCHANT_CATEGORIES = [c for c in CATEGORIES if c not in ("fees", "payment")]
+# "fees", "payment" and "transfer" come from the transaction type, never from a merchant, so
+# the LLM can't choose them (it once filed "PLANET FITNESS CLUB FEES" as a bank fee).
+MERCHANT_CATEGORIES = [c for c in CATEGORIES if c not in ("fees", "payment", "transfer")]
 MODEL = "qwen3:8b"
 
 # Bank-generated rows don't need a merchant: their category follows from the type.
 TYPE_CATEGORY = {"payment": ("Card payment", "payment"), "fee": ("Bank fee", "fees"),
-                 "interest": ("Interest charge", "fees")}
+                 "interest": ("Interest charge", "fees"),
+                 "transfer": ("Account transfer", "transfer")}
 
 PREFIX_RE = re.compile(r"^(SQ|TST|SP|PP|PAYPAL|DD|IC|PY|CKE|BT|GOOGLE)\s*\*\s*")
+# Bank account descriptors (parsers/bank_csv.py) are built differently from card descriptors:
+# the payee is wrapped in the bank's own wording plus a biller or confirmation code. Strip
+# the wrapper first, or every payment to one biller becomes its own merchant.
+#   "ONLINE BANKING PAYMENT - 9499 ENBRIDGE GAS IN"  -> "ENBRIDGE GAS IN"
+#   "E-TRANSFER SENT JANE DOE PLUMBING HCCJ4P"      -> "JANE DOE PLUMBING"
+#   "HYDRO BILL PMT TORONTO HYDRO"                   -> "TORONTO HYDRO"
+BANK_PREFIX_RE = re.compile(
+    r"^(?:ONLINE BANKING PAYMENT|MISC PAYMENT|HYDRO BILL PMT|SCHEDULED PAYMENT"
+    r"|E-?TRANSFER (?:SENT|REQUEST FULFILLED)|ONLINE TRANSFER (?:TO|FROM)|PAD)\b"
+    r"[\s:-]*(?:\d{3,}\s+)?")
+# Every e-transfer ends with a 6-character confirmation code ('HCCJ4P', 'NTJSEF'). Only
+# stripped for e-transfers: the code is not always mixed letters and digits, and a blanket
+# rule would eat real 6-letter words off the end of other descriptors ('CITY HYDRO').
+ETRANSFER_RE = re.compile(r"^E-?TRANSFER\b")
+BANK_CODE_RE = re.compile(r"\s+[A-Z0-9]{6}$")
 REGION = {
     # Canadian provinces/territories, US states, a few countries
     *"AB BC MB NB NL NS NT NU ON PE QC SK YT".split(),
@@ -48,7 +64,12 @@ REGION = {
 
 def merchant_key(raw: str) -> str:
     """Rule-based cleanup. Keeps the words that name the merchant (and usually the city)."""
-    s = PREFIX_RE.sub("", " ".join(raw.upper().split()))
+    s = " ".join(raw.upper().split())
+    stripped = BANK_PREFIX_RE.sub("", s)
+    if ETRANSFER_RE.match(s):
+        stripped = BANK_CODE_RE.sub("", stripped)
+    s = stripped or s
+    s = PREFIX_RE.sub("", s)
     s = s.replace("*", " ")
     tokens = []
     for t in s.split():
@@ -79,6 +100,12 @@ RULES = [
     (r"^TIM HORTONS", "Tim Hortons", "coffee", "coffee and donut chain"),
     (r"^APPLE\.COM", "Apple", "subscriptions", "Apple app store and iCloud subscriptions"),
     (r"^COSTCO", "Costco", "groceries", "warehouse club for groceries and bulk goods"),
+    # Bank account billers whose name the LLM cannot be trusted to recognise: it read
+    # "CCRA CANADA" (the tax agency) as "Canadian Tire" and filed $10k of tax as shopping.
+    (r"^CCRA\b|^CANADA REVENUE", "Canada Revenue Agency", "government",
+     "federal tax agency, income tax and GST payments"),
+    (r"^CITY OF TORONTO", "City of Toronto", "government",
+     "municipal property tax and city bills"),
 ]
 
 # Field order matters: the model generates keys in this order, so writing the description
@@ -95,7 +122,7 @@ SCHEMA = {
     "required": ["merchant", "description", "category"],
 }
 
-PROMPT = """You are cleaning up credit card transaction descriptors.
+PROMPT = """You are cleaning up credit card and bank account transaction descriptors.
 Descriptor (as printed by the bank, may be cryptic or truncated): {raw}
 Cleaned key: {key}
 
@@ -131,13 +158,25 @@ def rule_classify(key: str) -> Classification | None:
     return None
 
 
+def prompt_example(raw: str) -> str:
+    """The descriptor as shown to the model. A bank descriptor keeps its wrapper and its
+    e-transfer confirmation code, and the model copies both into the merchant name
+    ("Plumbing Hccj4p"), so show it the same cleanup merchant_key() does."""
+    s = " ".join(raw.upper().split())
+    stripped = BANK_PREFIX_RE.sub("", s)
+    if ETRANSFER_RE.match(s):
+        stripped = BANK_CODE_RE.sub("", stripped)
+    return stripped or s
+
+
 def llm_classify(key: str, raw_example: str, model: str = MODEL) -> Classification:
     import json
 
     resp = ollama.chat(
         model=model, think=False, format=SCHEMA, options={"temperature": 0},
         messages=[{"role": "user", "content": PROMPT.format(
-            raw=raw_example, key=key, categories=", ".join(MERCHANT_CATEGORIES))}],
+            raw=prompt_example(raw_example), key=key,
+            categories=", ".join(MERCHANT_CATEGORIES))}],
     )
     out = json.loads(resp.message.content)
     name = " ".join(out["merchant"].split())[:80] or key.title()
