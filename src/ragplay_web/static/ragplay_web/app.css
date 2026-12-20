@@ -65,7 +65,7 @@ h2 { font-size: 1rem; font-weight: 600; }
   padding: 1.25rem .9rem; background: var(--surface); border-right: 1px solid var(--border); }
 .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.1rem; color: var(--text); padding: 0 .5rem; }
 .brand:hover { text-decoration: none; }
-.logo { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg, #6366f1, #a855f7); }
+.logo { width: 26px; height: 26px; border-radius: 7px; flex: none; }  /* scripts/make_card_icons.py --web */
 .sidebar nav { display: flex; flex-direction: column; gap: 2px; }
 .sidebar nav a { display: flex; align-items: center; gap: .7rem; padding: .55rem .7rem; border-radius: 9px; color: var(--muted); font-weight: 500; }
 .sidebar nav a:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
