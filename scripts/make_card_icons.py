@@ -207,12 +207,16 @@ def monogram_font(size: int):
     return None
 
 
-def render_tile() -> Image.Image:
-    """The Desktop icon: the card on the Wood-family navy tile, over 'WE'."""
+def render_tile(inset_frac: float = TILE_INSET) -> Image.Image:
+    """The Desktop icon: the card on the Wood-family navy tile, over 'WE'.
+
+    inset_frac is the transparent margin around the tile. The Desktop icon keeps it,
+    matching Wood Capital; the web logo sets it to 0 so the tile fills its box.
+    """
     big = SIZE * SS
     canvas = Image.new("RGBA", (big, big), (0, 0, 0, 0))
 
-    inset = int(big * TILE_INSET)
+    inset = int(big * inset_frac)
     tile_w = big - 2 * inset
     tile = Image.new("RGBA", (tile_w, tile_w), (*TILE_BG, 255))
     tile.putalpha(rounded_mask(tile_w, tile_w, int(tile_w * TILE_RADIUS)))
@@ -259,8 +263,30 @@ def write_icns(img: Image.Image, out_dir: Path, name: str) -> Path:
     return icns
 
 
+WEB_SIZES = (64, 128)   # 1x and 2x for the web sidebar; the favicon uses the 64
+
+
+def write_web_logo(out_dir: Path) -> list[Path]:
+    """The same mark as the Desktop icon, as PNGs for the web UI, tile filling the square."""
+    img = render_tile(inset_frac=0.0)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for px in WEB_SIZES:
+        path = out_dir / f"logo-{px}.png"
+        img.resize((px, px), Image.LANCZOS).save(path)
+        written.append(path)
+    return written
+
+
 def main() -> int:
     repo = Path(__file__).resolve().parent.parent
+    if "--web" in sys.argv:
+        i = sys.argv.index("--web")
+        target = Path(sys.argv[i + 1]).expanduser() if len(sys.argv) > i + 1 else \
+            repo / "src/ragplay_web/static/ragplay_web"
+        for path in write_web_logo(target):
+            print(f"wrote {path}")
+        return 0
     out_dir = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else repo / ".run" / "icons"
     names = sys.argv[2:] or list(BADGES)
     unknown = [n for n in names if n not in BADGES]
