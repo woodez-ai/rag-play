@@ -227,3 +227,6 @@ notes/private/
 *.pdf
 !tests/fixtures/**/*.pdf
 cc_statements/
+
+# Desktop launcher runtime state (pid, log, generated icons)
+.run/
